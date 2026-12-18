@@ -1,7 +1,5 @@
 const API_URL = process.env.API_URL
 
-// var traceView = require('./traceView');
-
 const resultLink = document.getElementById('link-results')
 
 const submitButton = document.getElementById('btn-submit')
@@ -36,6 +34,10 @@ function showElement(element) {
 
 function hideElement(element) {
   element.classList.add('d-none')
+}
+
+function escapeHtml(s) {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 }
 
 function showExample() {
@@ -75,10 +77,12 @@ function run(stat) {
     })
     .catch(err => {
       let errorMessage = err
-      if (err.response) {
+      if (err.response && err.response.data && Array.isArray(err.response.data.errors)) {
         errorMessage = err.response.data.errors
           .map(error => error.title)
           .join('; ')
+      } else if (err.response) {
+        errorMessage = 'Server error ' + err.response.status + (err.response.statusText ? ' (' + err.response.statusText + ')' : '')
       }
       hideElement(resultInfo)
       showElement(resultError)
@@ -120,7 +124,7 @@ function handleSuccess() {
             var baseCons = "0"
             for (var k = 0 ; k < window.data.msa.length ; k++) {
                  if ((window.data.msa[k].reference == false) &&
-                     (parseInt(window.data.msa[k].leadingGaps) < i) &&
+                     (parseInt(window.data.msa[k].leadingGaps) <= i) &&
                      (parseInt(window.data.msa[k].leadingGaps) + window.data.msa[k].align.length > i)) {
                      var base = window.data.msa[k].align.charAt(i - parseInt(window.data.msa[k].leadingGaps))
                      if (baseCode == "n") {
@@ -282,9 +286,9 @@ function repaintData() {
             outSeq += closeMark + openMark;
         }
         if (window.data.editPosition == i) {
-            outSeq += "<strong>" + seq.charAt(i) + "</strong>";
+            outSeq += "<strong>" + escapeHtml(seq.charAt(i)) + "</strong>";
         } else {
-            outSeq += seq.charAt(i);
+            outSeq += escapeHtml(seq.charAt(i));
         }
     }
     document.getElementById('align-overview').innerHTML = ' ' + outSeq + closeMark + "\n"
@@ -335,45 +339,6 @@ function selectSeqPos() {
     }
 }
 
-window.saveDebugFile = saveDebugFile;
-function saveDebugFile(txt) {
-    var content = txt;
-    var a = document.createElement("a");
-    document.body.appendChild(a);
-    a.style.display = "none";
-    var blob = new Blob([content], {type: "text/plain"});
-    var browser = detectBrowser();
-    if (browser != "edge") {
-	    var url = window.URL.createObjectURL(blob);
-	    a.href = url;
-	    a.download = "debug.txt";
-	    a.click();
-	    window.URL.revokeObjectURL(url);
-    } else {
-        window.navigator.msSaveBlob(blob, fileName);
-    }
-    return;
-};
-
-window.detectBrowser = detectBrowser;
-function detectBrowser() {
-    var browser = window.navigator.userAgent.toLowerCase();
-    if (browser.indexOf("edge") != -1) {
-        return "edge";
-    }
-    if (browser.indexOf("firefox") != -1) {
-        return "firefox";
-    }
-    if (browser.indexOf("chrome") != -1) {
-        return "chrome";
-    }
-    if (browser.indexOf("safari") != -1) {
-        return "safari";
-    }
-    alert("Unknown Browser: Functionality may be impaired!\n\n" + browser);
-    return browser;
-}
-
 window.saveJsonFile = saveJsonFile;
 function saveJsonFile() {
     if (window.data == "") {
@@ -384,16 +349,11 @@ function saveJsonFile() {
     document.body.appendChild(a);
     a.style.display = "none";
     var blob = new Blob([content], {type: "application/json"});
-    var browser = detectBrowser();
-    if (browser != "edge") {
-	    var url = window.URL.createObjectURL(blob);
-	    a.href = url;
-	    a.download = "multipleAlignment.json";
-	    a.click();
-	    window.URL.revokeObjectURL(url);
-    } else {
-        window.navigator.msSaveBlob(blob, fileName);
-    }
+    var url = window.URL.createObjectURL(blob);
+    a.href = url;
+    a.download = "multipleAlignment.json";
+    a.click();
+    window.URL.revokeObjectURL(url);
     return;
 };
 
@@ -407,16 +367,11 @@ function saveFastaFile() {
     document.body.appendChild(a);
     a.style.display = "none";
     var blob = new Blob([content], {type: "text/plain"});
-    var browser = detectBrowser();
-    if (browser != "edge") {
-	    var url = window.URL.createObjectURL(blob);
-	    a.href = url;
-	    a.download = "user_sequence.fa";
-	    a.click();
-	    window.URL.revokeObjectURL(url);
-    } else {
-        window.navigator.msSaveBlob(blob, fileName);
-    }
+    var url = window.URL.createObjectURL(blob);
+    a.href = url;
+    a.download = "user_sequence.fa";
+    a.click();
+    window.URL.revokeObjectURL(url);
     return;
 };
 
@@ -568,11 +523,12 @@ function showSVG(svg) {
 }
 
 function createSVG() {
+    window.data.tp.svgHeight = 30;
     var retVal = createBasics();
     // Only paint traces with information
     var count = 0;
     for (var k = 0 ; k < window.data.gappedTraces.length ; k++) {
-         if ((parseInt(window.data.gappedTraces[k].leadingGaps) < window.data.editPosition) &&
+         if ((parseInt(window.data.gappedTraces[k].leadingGaps) <= window.data.editPosition) &&
              (parseInt(window.data.gappedTraces[k].leadingGaps) + window.data.gappedTraces[k].basecallPos.length > window.data.editPosition)) {
              retVal += createAllCalls(count,k);
              retVal += createCoodinates(count,k);
